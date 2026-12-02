@@ -90,6 +90,19 @@ class AuthTest(unittest.TestCase):
         self.assertNotEqual(bruno.senha_hash, "senha-bruno")  # senha não fica em texto puro
         self.assertTrue(bruno.checa_senha("senha-bruno"))
 
+    def test_cadastro_mostra_sucesso(self):
+        self.cadastrar()
+        pagina = self.navegador.get("/login")  # a mensagem aparece na página seguinte
+
+        self.assertIn("Conta criada! Agora é só entrar.", pagina.text)
+
+    def test_cadastro_em_branco_mostra_erros(self):
+        pagina = self.cadastrar(nome="", email="", senha="", confirmar_senha="")
+
+        for erro in ["Informe seu nome.", "Informe seu e-mail.", "Crie uma senha.", "Repita a senha."]:
+            self.assertIn(erro, pagina.text)
+        self.assertIsNone(self.buscar_usuario(""))
+
     def test_cadastro_recusa_email_repetido(self):
         pagina = self.cadastrar(email=ANA_EMAIL)
 
