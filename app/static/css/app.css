@@ -249,3 +249,84 @@
   line-height: 1.6;
 }
 
+
+/* ---------- formulário de receita: criar e editar (P4) ---------- */
+.recipe-form .form-control,
+.recipe-form .form-select {
+  border-radius: 0;
+  border-color: var(--gula-maroon-hi);
+  background-color: var(--gula-cream);
+  color: var(--gula-ink);
+}
+
+.recipe-form .form-control:focus,
+.recipe-form .form-select:focus {
+  border-color: var(--gula-maroon);
+  background-color: #fbf5e8;
+  box-shadow: 0 0 0 0.2rem rgba(138, 35, 50, 0.2);
+}
+
+.recipe-form .form-control.is-invalid,
+.recipe-form .form-select.is-invalid {
+  border-color: var(--gula-maroon);
+}
+
+.recipe-form .invalid-feedback {
+  color: var(--gula-maroon);
+  font-weight: 500;
+}
+
+.recipe-form .form-text {
+  color: #5c4333;
+}
+
+.recipe-form .form-check-input:checked {
+  background-color: var(--gula-maroon);
+  border-color: var(--gula-maroon);
+}
+
+.recipe-form-tag {
+  display: inline-block;
+  padding: 0 0.45rem;
+  margin: 0.15rem 0;
+  border: 1px solid var(--gula-maroon-hi);
+  border-radius: 999px;
+  color: var(--gula-maroon);
+  font-size: 0.78rem;
+}
+
+.recipe-form-divider {
+  border: 0;
+  border-top: 1px dotted rgba(42, 23, 15, 0.4);
+  opacity: 1;
+}
+
+.recipe-form-preview {
+  position: relative;
+  border: 1px solid var(--gula-ink);
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+}
+
+.recipe-form-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.recipe-form-preview figcaption {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: 0.25rem 0.6rem;
+  background-color: var(--gula-cream);
+  border-top: 1px solid var(--gula-ink);
+  border-right: 1px solid var(--gula-ink);
+  font-size: 0.75rem;
+}
+
+.recipe-danger-zone {
+  border: 1px dashed var(--gula-maroon);
+  background-color: var(--gula-cream-2);
+}
