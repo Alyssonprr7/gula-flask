@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+
+{# Template único para criar (receita = None) e editar (receita = objeto). Dono: P4. #}
+{% set editando = receita is not none %}
+
+{% block title %}{{ "Editar receita" if editando else "Nova receita" }} · Gula{% endblock %}
+
+{% macro erros(campo) %}
+  {% if campo.errors %}
+    <div class="invalid-feedback d-block">
+      {% for erro in campo.errors %}{{ erro }}{% if not loop.last %}<br>{% endif %}{% endfor %}
+    </div>
+  {% endif %}
+{% endmacro %}
+
+{% macro classe(campo, base="form-control") -%}
+  {{ base }}{% if campo.errors %} is-invalid{% endif %}
+{%- endmacro %}
+
+{% block content %}
+  <section class="container-fluid px-4 px-lg-5 py-4 py-lg-5 recipe-form">
+    <nav class="recipe-breadcrumb mb-4" aria-label="Navegação estrutural">
+      <a href="{{ url_for('main.index') }}">Capa</a>
+      <span aria-hidden="true">/</span>
+      {% if editando %}
+        <a href="{{ url_for('main.categoria', slug=receita.categoria.slug) }}">{{ receita.categoria.nome }}</a>
+        <span aria-hidden="true">/</span>
+        <a href="{{ url_for('comentarios.detalhe', id=receita.id) }}">{{ receita.titulo }}</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">Editar</span>
+      {% else %}
+        <span aria-current="page">Nova receita</span>
+      {% endif %}
+    </nav>
+
+    <div class="mb-4">
+      <p class="filter-label text-uppercase mb-2">
+        {{ "Ajuste a sua receita" if editando else "Da sua cozinha para a revista" }}
+      </p>
+      <h1 class="title-page mb-2"><i>{{ "Editar receita" if editando else "Nova receita" }}</i></h1>
+      <p class="mb-0">
+        {% if editando %}
+          As mudanças aparecem na página da receita assim que você salvar.
+        {% else %}
+          Preencha os campos abaixo. A receita aparece na categoria escolhida assim que for publicada.
+        {% endif %}
+      </p>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" novalidate
+          action="{{ url_for('receitas.editar', id=receita.id) if editando else url_for('receitas.nova') }}">
+      {{ form.hidden_tag() }}
+
+      <div class="row g-4 g-lg-5">
+        {# ---------- coluna principal: texto da receita ---------- #}
+        <div class="col-12 col-lg-8">
+          <div class="mb-3">
+            {{ form.titulo.label(class_="form-label fw-semibold") }}
+            {{ form.titulo(class_=classe(form.titulo), maxlength=150,
+                           placeholder="Ex.: Moqueca de banana-da-terra") }}
+            {{ erros(form.titulo) }}
+          </div>
+
+          <div class="mb-3">
+            {{ form.descricao.label(class_="form-label fw-semibold") }}
+            {{ form.descricao(class_=classe(form.descricao), rows=2, maxlength=500,
+                              placeholder="Uma ou duas frases que dão vontade de cozinhar.") }}
+            <div class="form-text">Aparece no cartão da receita e no topo da página.</div>
+            {{ erros(form.descricao) }}
+          </div>
+
+          <div class="mb-3">
+            {{ form.ingredientes.label(class_="form-label fw-semibold") }}
+            {{ form.ingredientes(class_=classe(form.ingredientes), rows=8,
+                                 placeholder="4 bananas-da-terra maduras\n200 ml de leite de coco\n2 colheres (sopa) de azeite de dendê") }}
+            <div class="form-text">Escreva um ingrediente em cada linha.</div>
+            {{ erros(form.ingredientes) }}
+          </div>
+
+          <div class="mb-3">
+            {{ form.modo_preparo.label(class_="form-label fw-semibold") }}
+            {{ form.modo_preparo(class_=classe(form.modo_preparo), rows=10,
+                                 placeholder="Doure a cebola no azeite.\nJunte as bananas e o leite de coco.\nCozinhe por 20 minutos.") }}
+            <div class="form-text">Cada linha vira um passo numerado na página da receita.</div>
+            {{ erros(form.modo_preparo) }}
+          </div>
+        </div>
+
+        {# ---------- coluna lateral: dados e foto ---------- #}
+        <div class="col-12 col-lg-4">
+          <div class="recipe-panel p-4">
+            <div class="mb-3">
+              {{ form.categoria_id.label(class_="form-label fw-semibold") }}
+              {{ form.categoria_id(class_=classe(form.categoria_id, "form-select")) }}
+              {{ erros(form.categoria_id) }}
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-6">
+                {{ form.tempo_min.label(class_="form-label fw-semibold") }}
+                {{ form.tempo_min(class_=classe(form.tempo_min), type="number", min=1, max=1440,
+                                  inputmode="numeric", placeholder="30") }}
+                {{ erros(form.tempo_min) }}
+              </div>
+              <div class="col-6">
+                {{ form.dificuldade.label(class_="form-label fw-semibold") }}
+                {{ form.dificuldade(class_=classe(form.dificuldade, "form-select")) }}
+                {{ erros(form.dificuldade) }}
+              </div>
+            </div>
+
+            <div class="mb-3">
+              {{ form.tags.label(class_="form-label fw-semibold") }}
+              {{ form.tags(class_=classe(form.tags), placeholder="Ex.: Forno, Vegano") }}
+              <div class="form-text">
+                Separe por vírgula. Tags usadas nos filtros do catálogo:
+                {% for slug, rotulo in tags_conhecidas.items() %}
+                  <span class="recipe-form-tag">{{ rotulo }}</span>{% if not loop.last %} {% endif %}
+                {% endfor %}
+              </div>
+              {{ erros(form.tags) }}
+            </div>
+
+            <hr class="recipe-form-divider">
+
+            <div class="mb-0">
+              {{ form.imagem.label(class_="form-label fw-semibold") }}
+              {% if editando and receita.imagem %}
+                <figure class="recipe-form-preview mb-2">
+                  <img src="{{ url_for('static', filename=receita.imagem) }}" alt="Foto atual de {{ receita.titulo }}">
+                  <figcaption>Foto atual</figcaption>
+                </figure>
+              {% endif %}
+              {{ form.imagem(class_=classe(form.imagem), accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp") }}
+              <div class="form-text">
+                JPG, PNG ou WEBP, até 5 MB.
+                {% if editando and receita.imagem %}Escolha um arquivo só se quiser trocar a foto.{% endif %}
+              </div>
+              {{ erros(form.imagem) }}
+
+              {% if editando and receita.imagem %}
+                <div class="form-check mt-2">
+                  {{ form.remover_imagem(class_="form-check-input") }}
+                  {{ form.remover_imagem.label(class_="form-check-label") }}
+                </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap align-items-center gap-3 mt-4">
+        {{ form.submit(class_="btn btn-capa", value="Salvar alterações" if editando else "Publicar receita") }}
+        <a class="btn btn-gula-outline"
+           href="{{ url_for('comentarios.detalhe', id=receita.id) if editando else url_for('main.index') }}">Cancelar</a>
+      </div>
+    </form>
+
+    {% if editando %}
+      {# Formulário separado: não pode ficar dentro do outro <form>. #}
+      <div class="recipe-danger-zone p-4 mt-5">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+          <div>
+            <h2 class="h5 mb-1">Excluir receita</h2>
+            <p class="mb-0">A receita, a foto e todos os comentários dela serão apagados. Não dá para desfazer.</p>
+          </div>
+          <form method="post" action="{{ url_for('receitas.excluir', id=receita.id) }}"
+                onsubmit="return confirm('Tem certeza de que deseja excluir esta receita? Essa ação não pode ser desfeita.');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-gula-outline">Excluir receita</button>
+          </form>
+        </div>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}
