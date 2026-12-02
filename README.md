@@ -27,7 +27,7 @@ de usuários, publicação de receitas, avaliações com comentários e registro
 | **P1 · Fundação e deploy** | Alysson Rocha | `main` | Fábrica do app (`create_app`), configuração via `.env`, models SQLAlchemy, CSRF, Flask-Login, logging rotativo (`logs/gula.log`), páginas de erro (403, 404, 500), template `base.html`, estilos base e deploy no PythonAnywhere. |
 | **P2 · Autenticação e perfil** | *(a preencher)* | `feat/auth` | Cadastro de usuários, login, logout e página de perfil com formulários Flask-WTF e controle de sessão. |
 | **P3 · Catálogo, busca e seed** | Felipe G. Mello | `feat/catalogo` | Capa editorial (`/`), páginas de categoria (`/categoria/<slug>`), pesquisa por título e filtros por tag no servidor, script de carga inicial (`seed.py`) e testes do catálogo. |
-| **P4 · Criar, editar e excluir receitas** | *(a preencher)* | `feat/receitas` | Formulário de criação e edição de receitas (`ReceitaForm`), upload de fotos em `app/static/uploads/` e exclusão com verificação de autoria. |
+| **P4 · Criar, editar e excluir receitas** | Giancarlo Pereira dos Santos | `feat/receitas` | Formulário de criação e edição de receitas (`ReceitaForm`), upload de fotos em `app/static/uploads/`, exclusão com verificação de autoria e testes das receitas. |
 | **P5 · Página da receita, comentários e README** | Arthur Alexandrino | `feat/comentarios` | Página completa da receita (`/receitas/<id>`), formulário de comentários com avaliação de 1 a 5 estrelas (`ComentarioForm`), média de notas, exclusão de comentários com verificação de autoria (`/comentarios/<id>/excluir`), testes unitários e documentação no `README.md`. |
 
 ## Como rodar localmente
@@ -116,19 +116,21 @@ gula-flask/
 │   │   │   ├── categoria.html       # Listagem por categoria com barra de busca e chips de filtro
 │   │   │   └── _card_receita.html   # Partial reutilizável do cartão de receita
 │   │   ├── receitas/                # Templates do formulário de receitas (P4)
+│   │   │   └── form.html            # Formulário único de criar e editar receita (com upload de foto e exclusão)
 │   │   └── comentarios/             # Templates da página da receita e comentários (P5)
 │   │       └── detalhe.html         # Página completa da receita, ingredientes, preparo e seção de comentários
 │   └── static/
 │       ├── css/
 │       │   ├── base.css             # Estilos base do Trabalho 1 (paleta, tipografia, navbar, cards e rodapé)
 │       │   ├── style.css            # Estilos editoriais da capa do Trabalho 1
-│       │   └── app.css              # Estilos da versão Flask (menu da conta, flash, página da receita e comentários)
+│       │   └── app.css              # Estilos da versão Flask (menu da conta, flash, página da receita, comentários e formulário de receita)
 │       ├── img/                     # Favicon, selos da UFF/IC e fotos das receitas iniciais (img/recipes/)
 │       ├── js/                      # Scripts estáticos das páginas
 │       └── uploads/                 # Fotos enviadas pelos usuários (ignoradas pelo Git, mantém apenas .gitkeep)
 ├── tests/
 │   ├── test_catalogo.py             # Testes automatizados do catálogo, busca, filtros e seed (P3)
-│   └── test_comentarios.py          # Testes da página da receita, comentários, permissões e CSRF (P5)
+│   ├── test_comentarios.py          # Testes da página da receita, comentários, permissões e CSRF (P5)
+│   └── test_receitas.py             # Testes de criar, editar e excluir receitas, upload, permissões e CSRF (P4)
 ├── config.py                        # Classe Config: carrega variáveis do .env via python-dotenv (P1)
 ├── run.py                           # Ponto de entrada para `flask run` e WSGI do PythonAnywhere (P1)
 ├── seed.py                          # Popula o banco com categorias e as 21 receitas do Trabalho 1 (P3)
@@ -162,9 +164,27 @@ gula-flask/
   editorial (`redacao@gula.local`) e as 21 receitas originais do Trabalho 1 de forma idempotente.
 
 - **Gestão de receitas (`app/receitas/`):**
-  Responsável pelas rotas `/receitas/nova`, `/receitas/<id>/editar` e `/receitas/<id>/excluir`,
-  permitindo que usuários autenticados publiquem receitas com foto e gerenciem apenas as receitas
-  de sua própria autoria.
+  - `ReceitaForm` (`forms.py`): título, descrição, ingredientes (um por linha, linhas vazias são
+    descartadas), modo de preparo, tempo em minutos (`NumberRange` de 1 a 1440), dificuldade
+    (`SelectField` com `DIFFICULTIES`), categoria (`SelectField` preenchido a partir do banco), tags
+    e foto (`FileField` com `FileAllowed` para JPG, PNG e WEBP). As tags são normalizadas: quem
+    digita os rótulos em português (`Forno`, `Vegano`, `Sem álcool`...) recebe os slugs usados nos
+    filtros do catálogo (`oven`, `vegan`, `sem-alcool`...).
+  - `GET/POST /receitas/nova`: protegida por `@login_required`; salva a receita com o usuário
+    logado como autor, mostra flash de sucesso e redireciona para a página da receita.
+  - `GET/POST /receitas/<id>/editar`: o formulário já vem preenchido com os dados atuais. Só o
+    autor pode editar; qualquer outro usuário recebe `403` e a tentativa é registrada no log
+    (`warning`). Permite trocar ou remover a foto.
+  - `POST /receitas/<id>/excluir`: aceita apenas `POST` (com token CSRF), pede confirmação no
+    navegador antes de enviar e também é restrita ao autor. Os comentários são removidos em
+    cascata e a foto enviada é apagada do disco; depois, redireciona para a categoria da receita.
+  - **Upload:** o nome do arquivo passa por `secure_filename` e é trocado por um nome único
+    (`uuid4`), salvo em `UPLOAD_FOLDER` (`app/static/uploads/`). No banco fica o caminho relativo a
+    `static/` (ex.: `uploads/3f2c...e1.jpg`). Ao trocar a foto, o arquivo antigo é apagado — fotos
+    do seed (`img/recipes/`) nunca são apagadas. O tamanho máximo é 5 MB (`MAX_CONTENT_LENGTH`).
+  - **Log:** criação, edição e exclusão (com id da receita e do usuário) em `info`, tentativas sem
+    permissão em `warning` e erros de upload com `exception`.
+  - Um único template (`templates/receitas/form.html`) atende criar e editar.
 
 - **Página da receita e comentários (`app/comentarios/`):**
   - `GET /receitas/<id>`: exibe a página completa da receita com foto, metadados (tempo,
@@ -217,8 +237,11 @@ gula-flask/
 - Enquanto estiver conectado, o menu superior exibe **Nova receita**, seu primeiro nome (acesso ao **Perfil**) e **Sair**.
 
 ### 5. Publicar, editar e excluir receitas
-- Com a conta autenticada, acesse **Nova receita** no menu superior para cadastrar uma nova receita informando título, descrição, categoria, tempo de preparo, dificuldade, ingredientes (um por linha), modo de preparo, tags e imagem.
-- Ao abrir uma receita criada por você, os botões **Editar receita** e **Excluir receita** ficam disponíveis logo abaixo das informações do prato. Usuários que não são autores da receita não têm permissão para alterá-la ou excluí-la.
+- Com a conta autenticada, acesse **Nova receita** no menu superior para cadastrar uma nova receita informando título, descrição, categoria, tempo de preparo, dificuldade, ingredientes (um por linha), modo de preparo (um passo por linha), tags separadas por vírgula e, se quiser, uma foto (JPG, PNG ou WEBP de até 5 MB). Clique em **Publicar receita**: você é levado para a página da receita, que também passa a aparecer na categoria escolhida.
+- Ao abrir uma receita criada por você, os botões **Editar receita** e **Excluir receita** ficam disponíveis logo abaixo das informações do prato.
+- Em **Editar receita**, o formulário já vem preenchido. Altere o que quiser e clique em **Salvar alterações**. Para trocar a foto, basta escolher um novo arquivo (a foto antiga é apagada); para ficar sem foto, marque **Remover a foto atual**.
+- Para excluir, clique em **Excluir receita** (na página da receita ou no fim do formulário de edição) e confirme. A receita e os comentários dela são apagados.
+- Usuários que não são autores da receita não têm permissão para alterá-la ou excluí-la (a página de **Acesso negado** é exibida).
 
 ### 6. Avaliar e comentar receitas
 - Role até a seção **Comentários e avaliações** na página da receita.
