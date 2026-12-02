@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}Criar conta · Gula{% endblock %}
+
+{% block content %}
+  <section class="container-fluid px-4 px-lg-5 py-5">
+    <div class="row justify-content-center">
+      <div class="col-12 col-md-8 col-lg-5">
+        <div class="mb-4">
+          <h1 class="title-page mb-2"><i>Criar conta</i></h1>
+          <p class="mb-0">Cadastre-se para publicar suas receitas e comentar as da revista.</p>
+        </div>
+
+        <form method="post" class="comment-box p-4" novalidate>
+          {{ form.hidden_tag() }}
+
+          {% for campo in [form.nome, form.email, form.senha, form.confirmar_senha] %}
+            <div class="mb-3">
+              {{ campo.label(class_="form-label fw-semibold") }}
+              {{ campo(class_="form-control" + (" is-invalid" if campo.errors else "")) }}
+              {% for erro in campo.errors %}
+                <div class="invalid-feedback">{{ erro }}</div>
+              {% endfor %}
+            </div>
+          {% endfor %}
+
+          {{ form.enviar(class_="btn btn-capa w-100") }}
+        </form>
+
+        <p class="mt-3 text-center">
+          Já tem conta? <a href="{{ url_for('auth.login') }}">Entrar</a>
+        </p>
+      </div>
+    </div>
+  </section>
+{% endblock %}

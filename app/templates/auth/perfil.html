@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block title %}Meu perfil · Gula{% endblock %}
+{% block section %}Perfil{% endblock %}
+
+{% block content %}
+  <section class="container-fluid px-4 px-lg-5 py-5">
+    <div class="mb-4">
+      <h1 class="title-page mb-2"><i>{{ current_user.nome }}</i></h1>
+      <p class="mb-0">
+        {{ current_user.email }} · membro desde {{ current_user.criado_em.strftime("%d/%m/%Y") }}
+      </p>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-12 col-lg-6">
+        <div class="recipe-panel p-4 h-100">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h4 mb-0">Minhas receitas ({{ receitas | length }})</h2>
+            <a href="{{ url_for('receitas.nova') }}" class="btn btn-sm btn-gula-outline">Nova receita</a>
+          </div>
+          {% if receitas %}
+            <ul class="mb-0">
+              {% for receita in receitas %}
+                <li>
+                  <a href="{{ url_for('comentarios.detalhe', id=receita.id) }}">{{ receita.titulo }}</a>
+                  · {{ receita.criado_em.strftime("%d/%m/%Y") }}
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="mb-0">Poxa, você ainda não publicou receitas. Vamos resolver isso logo!</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="col-12 col-lg-6">
+        <div class="recipe-panel p-4 h-100">
+          <h2 class="h4 mb-3">Meus comentários ({{ comentarios | length }})</h2>
+          {% if comentarios %}
+            <ul class="mb-0">
+              {% for comentario in comentarios %}
+                <li class="mb-2">
+                  <a href="{{ url_for('comentarios.detalhe', id=comentario.receita_id, _anchor='comentarios') }}">
+                    {{ comentario.receita.titulo }}
+                  </a>
+                  · {{ comentario.nota }}/5
+                  <span class="d-block small">{{ comentario.texto | truncate(100) }}</span>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="mb-0">Você ainda não comentou nenhuma receita. Sua opinião é importante, não se esqueça!</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+{% endblock %}
