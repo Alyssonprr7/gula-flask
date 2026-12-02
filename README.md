@@ -25,7 +25,7 @@ de usuários, publicação de receitas, avaliações com comentários e registro
 | Parte | Responsável | Branch | Responsabilidades |
 |---|---|---|---|
 | **P1 · Fundação e deploy** | Alysson Rocha | `main` | Fábrica do app (`create_app`), configuração via `.env`, models SQLAlchemy, CSRF, Flask-Login, logging rotativo (`logs/gula.log`), páginas de erro (403, 404, 500), template `base.html`, estilos base e deploy no PythonAnywhere. |
-| **P2 · Autenticação e perfil** | *(a preencher)* | `feat/auth` | Cadastro de usuários, login, logout e página de perfil com formulários Flask-WTF e controle de sessão. |
+| **P2 · Autenticação e perfil** | Kauã | `main` | Cadastro, login, logout e página de perfil (`CadastroForm`, `LoginForm`), templates de `auth/` e testes da autenticação. |
 | **P3 · Catálogo, busca e seed** | Felipe G. Mello | `feat/catalogo` | Capa editorial (`/`), páginas de categoria (`/categoria/<slug>`), pesquisa por título e filtros por tag no servidor, script de carga inicial (`seed.py`) e testes do catálogo. |
 | **P4 · Criar, editar e excluir receitas** | Giancarlo Pereira dos Santos | `feat/receitas` | Formulário de criação e edição de receitas (`ReceitaForm`), upload de fotos em `app/static/uploads/`, exclusão com verificação de autoria e testes das receitas. |
 | **P5 · Página da receita, comentários e README** | Arthur Alexandrino | `feat/comentarios` | Página completa da receita (`/receitas/<id>`), formulário de comentários com avaliação de 1 a 5 estrelas (`ComentarioForm`), média de notas, exclusão de comentários com verificação de autoria (`/comentarios/<id>/excluir`), testes unitários e documentação no `README.md`. |
@@ -91,7 +91,7 @@ gula-flask/
 │   ├── models.py                    # Models SQLAlchemy: Usuario, Categoria, Receita e Comentario + user_loader (P1)
 │   ├── auth/                        # Blueprint "auth": cadastro, login, logout e perfil (P2)
 │   │   ├── __init__.py
-│   │   ├── forms.py                 # Formulários de autenticação
+│   │   ├── forms.py                 # CadastroForm e LoginForm
 │   │   └── routes.py                # /cadastro, /login, /logout, /perfil
 │   ├── main/                        # Blueprint "main": capa editorial e catálogo por categoria (P3)
 │   │   ├── __init__.py
@@ -110,7 +110,10 @@ gula-flask/
 │   │   ├── 404.html                 # Página de erro 404 (página não encontrada) (P1)
 │   │   ├── 500.html                 # Página de erro 500 (erro interno) (P1)
 │   │   ├── under_construction.html  # Página provisória usada durante o desenvolvimento das rotas (P1)
-│   │   ├── auth/                    # Templates de cadastro, login e perfil (P2)
+│   │   ├── auth/                    # Templates da autenticação (P2)
+│   │   │   ├── cadastro.html        # Formulário de criação de conta
+│   │   │   ├── login.html           # Formulário de entrada
+│   │   │   └── perfil.html          # Dados da conta, receitas e comentários do usuário
 │   │   ├── main/                    # Templates da capa e das categorias (P3)
 │   │   │   ├── index.html           # Capa editorial com prato em destaque e receitas recentes
 │   │   │   ├── categoria.html       # Listagem por categoria com barra de busca e chips de filtro
@@ -131,6 +134,7 @@ gula-flask/
 │   ├── test_catalogo.py             # Testes automatizados do catálogo, busca, filtros e seed (P3)
 │   ├── test_comentarios.py          # Testes da página da receita, comentários, permissões e CSRF (P5)
 │   └── test_receitas.py             # Testes de criar, editar e excluir receitas, upload, permissões e CSRF (P4)
+│   └── test_auth.py                 # Testes de cadastro, login, logout, perfil e log sem senhas (P2)
 ├── config.py                        # Classe Config: carrega variáveis do .env via python-dotenv (P1)
 ├── run.py                           # Ponto de entrada para `flask run` e WSGI do PythonAnywhere (P1)
 ├── seed.py                          # Popula o banco com categorias e as 21 receitas do Trabalho 1 (P3)
@@ -154,7 +158,18 @@ gula-flask/
   - `Comentario`: texto, nota inteira de `1` a `5` (validada no formulário e por `CheckConstraint` no banco), data de criação, receita e autor.
 
 - **Autenticação e perfil (`app/auth/`):**
-  Gerencia o ciclo de sessão dos usuários com Flask-Login nas rotas `/cadastro`, `/login`, `/logout` e `/perfil`.
+  Usa Flask-Login para guardar quem está logado.
+  - `GET/POST /cadastro`: pede nome, e-mail, senha e confirmação. O e-mail é salvo sem espaços
+    e em minúsculas, e não pode repetir. A senha precisa ter de 6 a 128 caracteres e vai para o
+    banco só como hash. Depois de cadastrar, o usuário é levado ao login.
+  - `GET/POST /login`: confere e-mail e senha. Se algum dos dois estiver errado, a mensagem é a
+    mesma ("E-mail ou senha incorretos."), para não revelar quais e-mails existem. Se a página
+    tiver `?next=`, o usuário volta para onde estava; só endereços internos são aceitos.
+  - `GET /logout`: encerra a sessão e volta para a capa.
+  - `GET /perfil`: exige login. Mostra nome, e-mail, data de cadastro, as receitas publicadas e
+    os comentários feitos pelo usuário, com link para cada um.
+  - Log: cadastro, login, logout e tentativa de login errada ficam em `logs/gula.log`, sempre
+    pelo id do usuário. Senha e e-mail nunca vão para o log.
 
 - **Catálogo, busca e seed (`app/main/`, `seed.py`):**
   Expõe a capa (`/`) — destacando o prato de capa e as 3 receitas mais recentes — e as
@@ -231,10 +246,12 @@ gula-flask/
 - Nela você visualiza a foto do prato, o tempo de preparo, o nível de dificuldade, a nota média das avaliações, o autor, a data de publicação, a lista de **Ingredientes** e o **Modo de preparo** passo a passo.
 - Clicar em qualquer tag da receita leva diretamente à categoria já filtrada por aquela tag.
 
-### 4. Criar conta e fazer login
-- Visitantes sem login podem navegar por todo o catálogo e ler todas as receitas e comentários.
-- Para publicar receitas ou avaliar/comentar, clique em **Cadastrar** no menu superior para criar uma conta com nome, e-mail e senha, ou em **Entrar** caso já possua cadastro.
-- Enquanto estiver conectado, o menu superior exibe **Nova receita**, seu primeiro nome (acesso ao **Perfil**) e **Sair**.
+### 4. Criar conta, entrar e ver o perfil
+- Sem login dá para ler todas as receitas e comentários. Para publicar receitas ou comentar, é preciso ter conta.
+- **Criar conta:** clique em **Cadastrar** no menu, preencha nome, e-mail e senha (mínimo de 6 caracteres) e repita a senha. Se der certo, você vai para a tela de login.
+- **Entrar:** clique em **Entrar** e informe e-mail e senha. Se você tentou comentar ou publicar sem estar logado, o site pede o login e depois te leva de volta para a mesma página.
+- **Perfil:** logado, clique no seu primeiro nome no menu. Lá aparecem seus dados, suas receitas e seus comentários.
+- **Sair:** clique em **Sair** no menu.
 
 ### 5. Publicar, editar e excluir receitas
 - Com a conta autenticada, acesse **Nova receita** no menu superior para cadastrar uma nova receita informando título, descrição, categoria, tempo de preparo, dificuldade, ingredientes (um por linha), modo de preparo (um passo por linha), tags separadas por vírgula e, se quiser, uma foto (JPG, PNG ou WEBP de até 5 MB). Clique em **Publicar receita**: você é levado para a página da receita, que também passa a aparecer na categoria escolhida.
